@@ -1,6 +1,7 @@
 "use server";
 import { profiliIm } from "@/lib/lejet";
-import { dergoKerkesen, pranoKerkesen } from "@/lib/kerkesat";
+import { dergoKerkesen } from "@/lib/kerkesat";
+import { pranoNgaSesioni } from "@/lib/pranimi";
 import { shtoPreferimin } from "@/lib/preferimet";
 import { gjejUdhetimin } from "@/lib/udhetimet";
 
@@ -35,13 +36,6 @@ const mesazhetKerkeses: Record<string, PergjigjaVeprimit> = {
   "nuk-u-gjet": { ok: false, mesazh: "Udhëtimi nuk u gjet." },
 };
 
-const mesazhetPranimit: Record<string, PergjigjaVeprimit> = {
-  pranuar: { ok: true, mesazh: "Pranimi u ruajt." },
-  tashme: { ok: true, mesazh: "Kërkesa ishte pranuar tashmë; vendet nuk ndryshuan." },
-  plot: { ok: false, mesazh: "Nuk ka vende të lira. Kërkesa mbetet në pritje." },
-  ndaluar: { ok: false, mesazh: "Nuk ke leje për këtë kërkesë." },
-};
-
 export async function dergoKerkesenVeprim(udhetimId: string): Promise<PergjigjaVeprimit> {
   try {
     const p = await profiliIm();
@@ -52,13 +46,8 @@ export async function dergoKerkesenVeprim(udhetimId: string): Promise<PergjigjaV
   }
 }
 
-export async function pranoKerkesenVeprim(kerkesaId: number): Promise<PergjigjaVeprimit> {
-  try {
-    const p = await profiliIm();
-    if (!p) return { ok: false, mesazh: "Hyr si shofer për të pranuar." };
-    // Pronari kontrollohet në server nga sesioni, jo nga ndërfaqja.
-    return mesazhetPranimit[await pranoKerkesen(Number(kerkesaId), p.id)];
-  } catch {
-    return { ok: false, mesazh: "Pranimi nuk u ruajt. Provo përsëri." };
-  }
+// Butoni dërgon vetëm ID-në. Kontrollet (hyrja, sesioni, pronari, vendet) janë te pranoNgaSesioni.
+export async function pranoKerkesenVeprim(kerkesaId: unknown): Promise<PergjigjaVeprimit> {
+  const r = await pranoNgaSesioni(kerkesaId);
+  return { ok: r.ok, mesazh: r.ok ? r.mesazh : `${r.kodi} · ${r.mesazh}` };
 }
