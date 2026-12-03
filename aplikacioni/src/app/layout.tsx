@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import NjoftimetProvider from "@/components/Njoftimet";
 import Pwa from "@/components/Pwa";
 import "./globals.css";
 
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <div className="telefoni">
           <Pwa />
-          {children}
+          <NjoftimetProvider>{children}</NjoftimetProvider>
         </div>
       </body>
     </html>

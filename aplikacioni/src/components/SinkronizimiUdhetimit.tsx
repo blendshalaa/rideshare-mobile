@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { dergoKerkesenVeprim, pranoKerkesenVeprim } from "@/app/udhetimi/[id]/actions";
+import { useLeximiPeriodik } from "@/lib/useLeximiPeriodik";
 
 type Statusi = "ne_pritje" | "pranuar";
 type Gjendja = {
@@ -16,50 +17,9 @@ const INTERVALI = 5000;
 const statusiTekst: Record<Statusi, string> = { ne_pritje: "Në pritje", pranuar: "U pranua" };
 
 export default function SinkronizimiUdhetimit({ udhetimId }: { udhetimId: string }) {
-  const [gjendja, setGjendja] = useState<Gjendja | null>(null);
-  const [rilidhje, setRilidhje] = useState(false);
+  const { data: gjendja, rilidhje, lexo } = useLeximiPeriodik<Gjendja>(`/api/udhetimi/${udhetimId}/gjendja`, INTERVALI);
   const [veprimi, setVeprimi] = useState<string | null>(null);
   const [mesazhi, setMesazhi] = useState<{ ok: boolean; tekst: string } | null>(null);
-  const kontrolli = useRef<AbortController | null>(null);
-
-  // Një lexim në herë. Me `menjehere` anulohet leximi i vjetër, që përgjigjja
-  // e tij të mos e mbishkruajë gjendjen e re pas një veprimi.
-  const lexo = useCallback(async (menjehere = false) => {
-    if (kontrolli.current) {
-      if (!menjehere) return;
-      kontrolli.current.abort();
-    }
-    const ac = new AbortController();
-    kontrolli.current = ac;
-    try {
-      const r = await fetch(`/api/udhetimi/${udhetimId}/gjendja`, { cache: "no-store", signal: ac.signal });
-      if (!r.ok) throw new Error(String(r.status));
-      const data = (await r.json()) as Gjendja;
-      if (ac.signal.aborted) return;
-      setGjendja(data);
-      // Paralajmërimi hiqet vetëm pas një përgjigjeje të suksesshme.
-      setRilidhje(false);
-    } catch {
-      // Mbaj vlerat e fundit dhe shëno që mund të jenë të vjetra.
-      if (!ac.signal.aborted) setRilidhje(true);
-    } finally {
-      if (kontrolli.current === ac) kontrolli.current = null;
-    }
-  }, [udhetimId]);
-
-  useEffect(() => {
-    // Leximi i parë menjëherë pas shfaqjes, pastaj çdo 5 sekonda.
-    const fillimi = setTimeout(() => lexo(), 0);
-    const timer = setInterval(() => lexo(), INTERVALI);
-    const kurKthehetRrjeti = () => lexo(true);
-    window.addEventListener("online", kurKthehetRrjeti);
-    return () => {
-      clearTimeout(fillimi);
-      clearInterval(timer);
-      window.removeEventListener("online", kurKthehetRrjeti);
-      kontrolli.current?.abort();
-    };
-  }, [lexo]);
 
   async function vepro(emri: string, fn: () => Promise<{ ok: boolean; mesazh: string }>) {
     if (veprimi) return;

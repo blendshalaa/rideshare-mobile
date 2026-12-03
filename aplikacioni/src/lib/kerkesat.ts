@@ -50,22 +50,31 @@ export type RezultatiPranimit = "pranuar" | "tashme" | "plot" | "ndaluar";
 export async function pranoKerkesen(kerkesaId: number, shoferId: string): Promise<RezultatiPranimit> {
   const sql = getSql();
   try {
-    // Një deklaratë e vetme: statusi dhe vendet ndryshojnë bashkë ose aspak.
-    // Kërkesa ndryshon vetëm nga 'ne_pritje', prandaj i njëjti pranim nuk zbret dy herë.
+    // Një deklaratë e vetme = një transaksion: statusi, vendet dhe njoftimi
+    // ruhen bashkë ose aspak.
+    // Kërkesa ndryshon vetëm nga 'ne_pritje', prandaj i njëjti pranim nuk zbret dy herë
+    // dhe nuk krijon njoftim të dytë (UNIQUE (kerkesa_id, lloji) është mbrojtja e dytë).
     // Nëse kërkesa pranohet por vendi nuk zbritet (0 vende), pjesëtimi me 0
     // e hedh poshtë gjithë deklaratën, që statusi të mos ndryshojë vetëm.
+    // Marrësi i njoftimit është udhëtari i ruajtur te kërkesa, jo një fushë nga telefoni.
     const [r] = await sql`
       WITH k AS (
         UPDATE kerkesat SET statusi = 'pranuar', perditesuar = now()
         WHERE id = ${kerkesaId} AND statusi = 'ne_pritje'
           AND udhetim_id IN (SELECT id FROM udhetimet WHERE shofer_id = ${shoferId})
-        RETURNING udhetim_id
+        RETURNING id, udhetim_id, udhetar_id
       ), v AS (
         UPDATE udhetimet SET vende = vende - 1
         WHERE id IN (SELECT udhetim_id FROM k) AND vende > 0
         RETURNING vende
+      ), n AS (
+        INSERT INTO njoftimet (marresi_id, kerkesa_id, lloji)
+        SELECT udhetar_id, id, 'pranuar' FROM k
+        ON CONFLICT (kerkesa_id, lloji) DO NOTHING
+        RETURNING id
       )
       SELECT (SELECT count(*) FROM k)::int AS pranuar,
+             (SELECT count(*) FROM n)::int AS njoftime,
              CASE WHEN (SELECT count(*) FROM k) = (SELECT count(*) FROM v) THEN 1
                   ELSE 1 / (SELECT count(*) FROM v)::int END AS kontroll`;
     if (r.pranuar === 1) return "pranuar";

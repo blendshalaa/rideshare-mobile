@@ -1,19 +1,22 @@
 import Link from "next/link";
 import Ikona from "./Ikona";
 
-// "Kërkesat" vjen më vonë; "Profili" hap panelin.
-export default function MenyjaPoshte({ aktiv = "udhetimet" }: { aktiv?: "udhetimet" | "profili" }) {
+// "Njoftimet" hap historinë personale; "Profili" hap panelin.
+type Aktiv = "udhetimet" | "njoftimet" | "profili";
+
+export default function MenyjaPoshte({ aktiv = "udhetimet" }: { aktiv?: Aktiv }) {
+  const klasa = (emri: Aktiv) => (aktiv === emri ? "menyja-elementi aktiv" : "menyja-elementi");
   return (
     <nav className="menyja-poshte" aria-label="Menyja kryesore">
-      <Link href="/" className={aktiv === "udhetimet" ? "menyja-elementi aktiv" : "menyja-elementi"}>
+      <Link href="/" className={klasa("udhetimet")}>
         <Ikona emri="shtepia" madhesia={22} />
         Udhëtimet
       </Link>
-      <span className="menyja-elementi" aria-disabled="true" title="Së shpejti">
+      <Link href="/njoftimet" className={klasa("njoftimet")}>
         <Ikona emri="ora" madhesia={22} />
-        Kërkesat
-      </span>
-      <Link href="/panel" className={aktiv === "profili" ? "menyja-elementi aktiv" : "menyja-elementi"}>
+        Njoftimet
+      </Link>
+      <Link href="/panel" className={klasa("profili")}>
         <Ikona emri="personi" madhesia={22} />
         Profili
       </Link>
